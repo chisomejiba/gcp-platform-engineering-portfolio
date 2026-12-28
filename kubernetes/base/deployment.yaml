@@ -1,0 +1,115 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-service
+  namespace: platform-app
+spec:
+  replicas: 1
+  # maxUnavailable: 0 — no pod is taken down until the replacement is Ready.
+  # This ensures zero downtime during rolling updates at the cost of needing
+  # capacity for 2 pods briefly (old + new). Acceptable for Autopilot.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: api-service
+  template:
+    metadata:
+      labels:
+        app: api-service
+    spec:
+      serviceAccountName: api-service-sa
+
+      containers:
+        # ── Application container ──────────────────────────────────────────────
+        - name: api-service
+          image: REGION-docker.pkg.dev/PROJECT_ID/platform-registry/api-service:IMAGE_TAG
+          imagePullPolicy: Always
+
+          # Hardened security context — no root, no privilege escalation, all capabilities dropped.
+          # runAsUser: 1000 is required when the Docker image USER is a named string (e.g. "spring").
+          # Without a numeric UID, Kubernetes cannot verify runAsNonRoot at admission time
+          # and the pod will fail with CreateContainerConfigError.
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+
+          ports:
+            - name: http
+              containerPort: 9100
+            # Management port is set via MANAGEMENT_SERVER_PORT env in prod overlay.
+            # Probes below use port 9100 (base); prod overlay patches them to 9101.
+            # See overlays/prod/kustomization.yaml for the patch and explanation.
+
+          resources:
+            requests:
+              cpu: 250m
+              memory: 640Mi
+            limits:
+              cpu: 500m
+              memory: 1Gi
+
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: docker-test
+            - name: LOGGING_LEVEL_ORG_SPRINGFRAMEWORK
+              value: WARN
+            - name: LOGGING_LEVEL_IO_LETTUCE_CORE
+              value: WARN
+
+          envFrom:
+            - secretRef:
+                name: app-secret
+            - secretRef:
+                name: redis-secret
+
+          # Startup probe: allow up to 450s (90 × 5s) for the app to start before
+          # liveness kicks in. JVM startup on 640Mi can take 60–90 seconds cold.
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: 9100
+            failureThreshold: 90
+            periodSeconds: 5
+
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 9100
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 9100
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+
+        # ── Cloud SQL Auth Proxy sidecar ───────────────────────────────────────
+        # Authenticates to Cloud SQL using Workload Identity — no password needed.
+        # Listens on 127.0.0.1:3306 inside the pod. The app connects to localhost.
+        - name: cloud-sql-proxy
+          image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.11.0
+          args:
+            - "--structured-logs"
+            - "--port=3306"
+            - "--private-ip"
+            - "PROJECT_ID:REGION:INSTANCE_NAME"
+          securityContext:
+            runAsNonRoot: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi

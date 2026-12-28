@@ -1,0 +1,65 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: platform-app
+
+bases:
+  - ../../base
+
+images:
+  - name: REGION-docker.pkg.dev/PROJECT_ID/platform-registry/api-service
+    newTag: IMAGE_TAG
+
+patches:
+  # ── Spring profile ───────────────────────────────────────────────────────────
+  - patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/env/0/value
+        value: docker-prod
+    target:
+      kind: Deployment
+      name: api-service
+
+  # ── Management port separation (Incident #21) ────────────────────────────────
+  # In production, Spring Boot's management port is split from the app port using
+  # MANAGEMENT_SERVER_PORT=9101. This moves /actuator/* to port 9101, freeing
+  # port 9100 for traffic and preventing actuator exposure through the Ingress.
+  #
+  # The critical follow-on: ALL three probes (startup, liveness, readiness) must
+  # be patched to use port 9101. If any probe still points to port 9100 (the base
+  # value), the probe succeeds during startup but after the management port moves
+  # the probe hits a 404, the pod is killed as "unhealthy", and you get a
+  # CrashLoopBackOff with no obvious error — the app is healthy, the probe is wrong.
+  #
+  # This patch adds the env var and updates all three probes atomically so the two
+  # halves can never get out of sync.
+  - patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: MANAGEMENT_SERVER_PORT
+          value: "9101"
+      - op: replace
+        path: /spec/template/spec/containers/0/startupProbe/httpGet/port
+        value: 9101
+      - op: replace
+        path: /spec/template/spec/containers/0/livenessProbe/httpGet/port
+        value: 9101
+      - op: replace
+        path: /spec/template/spec/containers/0/readinessProbe/httpGet/port
+        value: 9101
+    target:
+      kind: Deployment
+      name: api-service
+
+  # ── Production resource limits (higher than base) ────────────────────────────
+  - patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/memory
+        value: 768Mi
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/memory
+        value: 1536Mi
+    target:
+      kind: Deployment
+      name: api-service

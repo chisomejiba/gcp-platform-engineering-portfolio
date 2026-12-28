@@ -1,0 +1,26 @@
+{
+  "displayName": "API Service — JVM Heap Usage > 85%",
+  "documentation": {
+    "content": "JVM heap usage is above 85% of the configured max. This can precede OutOfMemoryError and pod restart. Consider increasing the memory limit or investigating heap leaks.",
+    "mimeType": "text/markdown"
+  },
+  "conditions": [
+    {
+      "displayName": "JVM heap > 85% of max",
+      "conditionThreshold": {
+        "filter": "resource.type = \"k8s_container\" AND metric.type = \"prometheus.googleapis.com/jvm_memory_used_bytes/gauge\" AND metric.labels.area = \"heap\"",
+        "aggregations": [
+          {
+            "alignmentPeriod": "60s",
+            "perSeriesAligner": "ALIGN_MEAN"
+          }
+        ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 889192448,
+        "duration": "300s"
+      }
+    }
+  ],
+  "combiner": "OR",
+  "enabled": true
+}

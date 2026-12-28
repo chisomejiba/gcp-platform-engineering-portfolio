@@ -1,0 +1,125 @@
+{
+  "uid": "platform-health",
+  "title": "Platform Health",
+  "description": "GKE Autopilot platform overview — JVM metrics, HTTP traffic, database connections, Redis latency",
+  "tags": ["platform", "gke", "spring-boot"],
+  "timezone": "browser",
+  "schemaVersion": 38,
+  "refresh": "1m",
+  "panels": [
+    {
+      "id": 1,
+      "title": "HTTP Request Rate (req/s)",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [
+        {
+          "expr": "rate(http_server_requests_seconds_count{namespace=\"platform-app\"}[2m])",
+          "legendFormat": "{{method}} {{uri}} {{status}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "HTTP P95 Latency (ms)",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, rate(http_server_requests_seconds_bucket{namespace=\"platform-app\"}[2m])) * 1000",
+          "legendFormat": "P95 latency"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "JVM Heap Used vs Max",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "targets": [
+        {
+          "expr": "jvm_memory_used_bytes{namespace=\"platform-app\",area=\"heap\"}",
+          "legendFormat": "Heap Used"
+        },
+        {
+          "expr": "jvm_memory_max_bytes{namespace=\"platform-app\",area=\"heap\"}",
+          "legendFormat": "Heap Max"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "JVM GC Pause Rate",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "targets": [
+        {
+          "expr": "rate(jvm_gc_pause_seconds_sum{namespace=\"platform-app\"}[2m])",
+          "legendFormat": "GC pause rate — {{action}}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Active DB Connections",
+      "type": "stat",
+      "gridPos": {"h": 4, "w": 6, "x": 0, "y": 16},
+      "targets": [
+        {
+          "expr": "hikaricp_connections_active{namespace=\"platform-app\"}",
+          "legendFormat": "Active"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "DB Connection Pool (pending/idle)",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 6, "y": 16},
+      "targets": [
+        {
+          "expr": "hikaricp_connections_pending{namespace=\"platform-app\"}",
+          "legendFormat": "Pending"
+        },
+        {
+          "expr": "hikaricp_connections_idle{namespace=\"platform-app\"}",
+          "legendFormat": "Idle"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Redis Command Execution Time (ms)",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 24},
+      "targets": [
+        {
+          "expr": "rate(spring_data_redis_command_seconds_sum{namespace=\"platform-app\"}[2m]) / rate(spring_data_redis_command_seconds_count{namespace=\"platform-app\"}[2m]) * 1000",
+          "legendFormat": "Redis avg latency (ms)"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Pod Restart Count (last 24h)",
+      "type": "stat",
+      "gridPos": {"h": 4, "w": 6, "x": 12, "y": 24},
+      "targets": [
+        {
+          "expr": "increase(kube_pod_container_status_restarts_total{namespace=\"platform-app\"}[24h])",
+          "legendFormat": "{{pod}}"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "thresholds": {
+          "steps": [
+            {"color": "green", "value": 0},
+            {"color": "yellow", "value": 1},
+            {"color": "red", "value": 3}
+          ]
+        }
+      }
+    }
+  ]
+}

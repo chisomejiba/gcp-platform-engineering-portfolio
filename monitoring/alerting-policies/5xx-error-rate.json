@@ -1,0 +1,31 @@
+{
+  "displayName": "API Service — 5xx Error Rate > 1%",
+  "documentation": {
+    "content": "More than 1% of HTTP responses to the api-service are 5xx status codes over a 5-minute window. Investigate application logs and check for recent deployments.",
+    "mimeType": "text/markdown"
+  },
+  "conditions": [
+    {
+      "displayName": "5xx error rate exceeds 1%",
+      "conditionThreshold": {
+        "filter": "resource.type = \"k8s_container\" AND metric.type = \"prometheus.googleapis.com/http_server_requests_seconds_count/counter\" AND metric.labels.status >= \"500\"",
+        "aggregations": [
+          {
+            "alignmentPeriod": "300s",
+            "perSeriesAligner": "ALIGN_RATE"
+          }
+        ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 0.01,
+        "duration": "0s"
+      }
+    }
+  ],
+  "alertStrategy": {
+    "notificationRateLimit": {
+      "period": "3600s"
+    }
+  },
+  "combiner": "OR",
+  "enabled": true
+}

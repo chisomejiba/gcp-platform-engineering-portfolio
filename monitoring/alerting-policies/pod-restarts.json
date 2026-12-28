@@ -1,0 +1,26 @@
+{
+  "displayName": "API Service — Pod Restart Count > 2",
+  "documentation": {
+    "content": "A pod has restarted more than twice in a 10-minute window. Common causes: OOMKilled (increase memory limit), probe failure (check management port config), or application startup error (check logs for exceptions during startup).",
+    "mimeType": "text/markdown"
+  },
+  "conditions": [
+    {
+      "displayName": "Pod restart count > 2 in 10 min",
+      "conditionThreshold": {
+        "filter": "resource.type = \"k8s_container\" AND metric.type = \"kubernetes.io/container/restart_count\" AND resource.labels.namespace_name = \"platform-app\"",
+        "aggregations": [
+          {
+            "alignmentPeriod": "600s",
+            "perSeriesAligner": "ALIGN_DELTA"
+          }
+        ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 2,
+        "duration": "0s"
+      }
+    }
+  ],
+  "combiner": "OR",
+  "enabled": true
+}

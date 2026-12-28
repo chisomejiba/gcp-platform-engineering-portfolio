@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: platform-app
+
+bases:
+  - ../../base
+
+images:
+  - name: REGION-docker.pkg.dev/PROJECT_ID/platform-registry/api-service
+    newTag: dev-latest
+
+patches:
+  - patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/env/0/value
+        value: docker-test
+    target:
+      kind: Deployment
+      name: api-service

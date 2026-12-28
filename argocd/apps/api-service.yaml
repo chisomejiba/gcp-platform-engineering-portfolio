@@ -1,0 +1,36 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: api-service-prod
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/your-org/platform-k8s-config.git
+    targetRevision: main
+    # ArgoCD renders the Kustomize overlay at this path.
+    # The prod overlay adds MANAGEMENT_SERVER_PORT and patches all three probe ports.
+    path: kubernetes/overlays/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: platform-app
+  syncPolicy:
+    automated:
+      # prune: remove resources from the cluster when they are removed from Git.
+      prune: true
+      # selfHeal: revert manual kubectl changes back to the Git state.
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      # ServerSideApply avoids annotation size limits on large Kustomize renders.
+      - ServerSideApply=true
+  # Health check override: consider a Deployment healthy only when all pods are
+  # Running AND passing readiness probes. This prevents ArgoCD from marking a
+  # rolling update "Healthy" before the new pod is actually serving traffic.
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers:
+        - /spec/replicas

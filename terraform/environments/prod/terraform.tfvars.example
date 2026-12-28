@@ -1,0 +1,12 @@
+# Copy this file to terraform.tfvars and fill in real values.
+# NEVER commit terraform.tfvars to Git — it is in .gitignore.
+
+project_id          = "your-gcp-project-id"
+region              = "us-central1"
+cluster_name        = "platform-prod-autopilot"
+db_instance_name    = "platform-mysql-prod"
+redis_instance_name = "platform-redis-prod"
+redis_memory_gb     = 1
+vpc_network         = "projects/your-gcp-project-id/global/networks/default"
+sql_user_password   = "CHANGE_ME"
+alert_email         = "ops@example.com"

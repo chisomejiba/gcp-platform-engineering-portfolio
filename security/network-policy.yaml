@@ -1,0 +1,38 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api-service-ingress
+  namespace: platform-app
+spec:
+  podSelector:
+    matchLabels:
+      app: api-service
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Only allow traffic from the ingress controller namespace (GKE Gateway or nginx).
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - protocol: TCP
+          port: 9100
+  egress:
+    # Allow DNS resolution.
+    - ports:
+        - protocol: UDP
+          port: 53
+    # Allow Cloud SQL Auth Proxy to reach Cloud SQL over its private IP.
+    - ports:
+        - protocol: TCP
+          port: 3307
+    # Allow Redis connections (private Memorystore).
+    - ports:
+        - protocol: TCP
+          port: 6379
+    # Allow outbound HTTPS for external API calls and GCP metadata server.
+    - ports:
+        - protocol: TCP
+          port: 443

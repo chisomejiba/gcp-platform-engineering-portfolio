@@ -1,0 +1,15 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: api-service
+  namespace: platform-app
+spec:
+  # minAvailable: 1 guarantees at least one pod stays Running during node evictions
+  # or cluster upgrades — GKE Autopilot performs these automatically on REGULAR channel.
+  # WARNING: if minReplicas in the HPA is also 1, a drain that takes the last pod
+  # will block indefinitely. Scale to minReplicas: 2 before cluster maintenance,
+  # or use maxUnavailable: 1 instead when running 2+ replicas.
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: api-service
